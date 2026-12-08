@@ -113,7 +113,7 @@ class LeafletChoroplethMap:
         include_markers: bool = False,
         legend_order: list[str] = None,
         new_town_geojson: dict | None = None,
-        green_belt_geojson: dict | None = None,
+        green_belt_url: dict | None = None,
         footnote: str = None,
         boundary_url: str | None = None,
         mask_url: str | None = None,
@@ -127,7 +127,7 @@ class LeafletChoroplethMap:
         self.display_heat_map = display_heat_map
         self.geojson_data = geojson
         self.new_town_geojson = new_town_geojson
-        self.green_belt_geojson = green_belt_geojson
+        self.green_belt_url = green_belt_url
         self.os_basemap_api_key = os_basemap_api_key
         self.os_basemap_attribution = os_basemap_attribution
         self.include_markers = include_markers
@@ -282,7 +282,7 @@ class LeafletChoroplethMap:
             )
 
             green_belt_layer = (
-                self._get_green_belt_layer() if self.green_belt_geojson else None
+                self._get_green_belt_layer() if self.green_belt_url else None
             )
 
             additional_layers = [
@@ -1018,7 +1018,7 @@ class LeafletChoroplethMap:
                     ]
                 )
 
-            if self.new_town_geojson or self.green_belt_geojson:
+            if self.new_town_geojson or self.green_belt_url:
                 legend_rows.extend(
                     [
                         html.Div(style=divider_style),
@@ -1078,7 +1078,7 @@ class LeafletChoroplethMap:
                 )
             )
 
-        if self.green_belt_geojson:
+        if self.green_belt_url:
             if self.units_column:
                 green_belt_symbol = html.Span(
                     html.Span(
@@ -1453,7 +1453,8 @@ class LeafletChoroplethMap:
         """Create green belt GeoJSON layer."""
 
         return dl.GeoJSON(
-            data=self.green_belt_geojson,
+            url=self.green_belt_url,
+            format="geobuf",
             options={
                 "pane": "green-belt-pane",
                 "interactive": False,
