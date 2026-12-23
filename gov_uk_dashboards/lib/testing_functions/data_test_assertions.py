@@ -55,16 +55,12 @@ def columns_are_valid(
             actual_column_names = csv.DictReader(file).fieldnames
 
     elif suffix == ".parquet":
-        actual_column_names = list(
-            pl.read_parquet_schema(absolute_filepath).keys()
-        )
+        actual_column_names = list(pl.read_parquet_schema(absolute_filepath).keys())
 
     else:
         raise ValueError(f"Unsupported file format: {suffix}")
 
-    assert sorted(actual_column_names) == sorted(
-        desired_column_names
-    ), (
+    assert sorted(actual_column_names) == sorted(desired_column_names), (
         f"columns_are_valid test failed for "
         f"{Path(absolute_filepath).name}\n"
         f"Actual:   {actual_column_names}\n"
@@ -151,8 +147,7 @@ def csv_columns_are_valid(
 ):
     """Deprecated. Use columns_are_valid instead."""
     warnings.warn(
-        "csv_columns_are_valid is deprecated. "
-        "Use columns_are_valid instead.",
+        "csv_columns_are_valid is deprecated. " "Use columns_are_valid instead.",
         DeprecationWarning,
         stacklevel=2,
     )
