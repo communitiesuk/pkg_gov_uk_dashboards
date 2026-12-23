@@ -147,7 +147,7 @@ def csv_columns_are_valid(
 ):
     """Deprecated. Use columns_are_valid instead."""
     warnings.warn(
-        "csv_columns_are_valid is deprecated. " "Use columns_are_valid instead.",
+        "csv_columns_are_valid is deprecated. Use columns_are_valid instead.",
         DeprecationWarning,
         stacklevel=2,
     )
