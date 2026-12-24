@@ -1,40 +1,35 @@
 """Helper functions for data schema tests"""
 
 import calendar
-from datetime import datetime
 import re
+from datetime import datetime
+from types import NoneType
 from typing import Annotated, Literal, Optional, get_args, get_origin
+
 from dateutil.relativedelta import relativedelta
 
 
 def extract_main_type(typ):
-    """Extracts the non-None type from Optional[T] or returns the type as-is."""
-    args = get_args(
-        typ
-    )  # Get inner types (e.g., (float, NoneType) or ("val1", "val2"))
+    """Extract the underlying type from Optional, Literal or Annotated."""
+    origin = get_origin(typ)
+    args = get_args(typ)
+
+    if origin is Annotated:
+        return extract_main_type(args[0])
+
+    if origin is Literal:
+        literal_types = {type(value) for value in args if value is not None}
+
+        if len(literal_types) != 1:
+            raise ValueError(f"Cannot determine a single type from {typ}")
+
+        return literal_types.pop()
 
     if args:
-        # Handle Annotated[T, ...]
-        if get_origin(args[0]) is Annotated:
-            return get_args(args[0])[0]  # Extract the primary type from Annotated
+        non_none_args = [arg for arg in args if arg is not NoneType]
 
-        # Handle Optional[Literal[...]] -> Extract Literal values
-        if get_origin(typ) is Literal:
-            return str  # Literals are usually strings, so return `str`
-
-        # If the first argument is Literal itself, extract the inner values
-        if get_origin(args[0]) is Literal:
-            literal_values = get_args(args[0])  # Get valid values from Literal
-            print("Valid Literal Values:", literal_values)
-            return str  # Since Literals typically hold strings, return `str`
-
-        # If it's a tuple containing types, filter out NoneType and return the first non-None
-        non_none_args = [
-            arg for arg in args if not isinstance(arg, type(None))
-        ]  # Remove NoneType
-        return (
-            non_none_args[0] if non_none_args else typ
-        )  # Return the first non-None type
+        if non_none_args:
+            return extract_main_type(non_none_args[0])
 
     return typ
 
@@ -70,6 +65,14 @@ def date_is_valid_format(
         "FYE YYYY": {
             "format": "FYE %Y",
             "regex": r"^FYE \d{4}$",
+        },
+        "YYYY-MM-DD HH:MM:SS": {
+            "format": "%Y-%m-%d %H:%M:%S",
+            "regex": r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$",
+        },
+        "YYYY-MM-DD-with-time-microseconds": {
+            "format": "%Y-%m-%dT%H:%M:%S.%f",
+            "regex": r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}$",
         },
     }
 
@@ -255,3 +258,393 @@ def value_matches_regex_pattern_or_alternative_value(
             f"allowed alternatives '{alternative_values}'."
         )
     return value
+
+
+def get_list_of_las(schema):
+    """Gets list of las for use in schema, passing housing_delivery_test or
+    permissions_per_month adds extra las"""
+    la_list = [
+        "Scarborough",
+        "Gateshead",
+        "Bromley",
+        "Birmingham",
+        "Waveney",
+        "Liverpool",
+        "Sefton",
+        "Luton",
+        "Halton",
+        "Ribble Valley",
+        "South Cambridgeshire",
+        "Runnymede",
+        "Wealden",
+        "Charnwood",
+        "Brentwood",
+        "Bedford",
+        "Rochdale",
+        "Lincoln",
+        "Barrow-in-Furness",
+        "Darlington",
+        "County Durham",
+        "Torbay",
+        "Adur",
+        "Great Yarmouth",
+        "Mole Valley",
+        "Croydon",
+        "Canterbury",
+        "Redditch",
+        "Walsall",
+        "Southampton",
+        "Enfield",
+        "East Dorset",
+        "Lichfield",
+        "Cherwell",
+        "Christchurch",
+        "South Ribble",
+        "South Staffordshire",
+        "Tameside",
+        "Wirral",
+        "East Staffordshire",
+        "Worcester",
+        "Arun",
+        "Waverley",
+        "Dudley",
+        "Bournemouth, Christchurch and Poole",
+        "Malvern Hills",
+        "North Lincolnshire",
+        "North Warwickshire",
+        "Brighton and Hove",
+        "Worthing",
+        "Bristol",
+        "Welwyn Hatfield",
+        "Warwick",
+        "Northampton",
+        "South Kesteven",
+        "West Devon",
+        "Haringey",
+        "Greenwich",
+        "Tewkesbury",
+        "Salford",
+        "Isle of Wight",
+        "North Norfolk",
+        "West Berkshire",
+        "West Suffolk",
+        "Mid Sussex",
+        "Ryedale",
+        "Winchester",
+        "Stroud",
+        "Sutton",
+        "South Hams",
+        "Kirklees",
+        "North Somerset",
+        "Milton Keynes",
+        "Northumberland",
+        "East Lindsey",
+        "Dorset",
+        "Maidstone",
+        "Derbyshire Dales",
+        "Lancaster",
+        "Ipswich",
+        "East Cambridgeshire",
+        "Wandsworth",
+        "Hackney",
+        "St Albans",
+        "Redcar and Cleveland",
+        "Wigan",
+        "Trafford",
+        "Test Valley",
+        "Eden",
+        "Gosport",
+        "Crawley",
+        "Newcastle-under-Lyme",
+        "Harrow",
+        "Lewes",
+        "Leicester",
+        "St Edmundsbury",
+        "Teignbridge",
+        "Mid Devon",
+        "Allerdale",
+        "Redbridge",
+        "Lewisham",
+        "Wiltshire",
+        "Reigate and Banstead",
+        "Stockton-on-Tees",
+        "Newcastle upon Tyne",
+        "Oldham",
+        "Mendip",
+        "Tamworth",
+        "Braintree",
+        "St. Helens",
+        "Gedling",
+        "Uttlesford",
+        "Stevenage",
+        "Epsom and Ewell",
+        "North East Lincolnshire",
+        "Blackpool",
+        "Elmbridge",
+        "Hambleton",
+        "Guildford",
+        "Daventry",
+        "Nuneaton and Bedworth",
+        "Dartford",
+        "Hillingdon",
+        "West Dorset",
+        "Hounslow",
+        "Rossendale",
+        "Portsmouth",
+        "Central Bedfordshire",
+        "Barnsley",
+        "Torridge",
+        "Rother",
+        "North West Leicestershire",
+        "Ashfield",
+        "East Hampshire",
+        "Poole",
+        "Preston",
+        "Merton",
+        "Solihull",
+        "Babergh",
+        "King's Lynn and West Norfolk",
+        "Wakefield",
+        "Derby",
+        "Sheffield",
+        "Gravesham",
+        "Hastings",
+        "Sunderland",
+        "North Dorset",
+        "West Lancashire",
+        "Fylde",
+        "Bexley",
+        "Kettering",
+        "Hartlepool",
+        "South Bucks",
+        "Newham",
+        "Southwark",
+        "Bath and North East Somerset",
+        "Doncaster",
+        "Bracknell Forest",
+        "South Lakeland",
+        "Nottingham",
+        "Forest of Dean",
+        "Fareham",
+        "East Devon",
+        "Tunbridge Wells",
+        "Bromsgrove",
+        "Vale of White Horse",
+        "Lambeth",
+        "Forest Heath",
+        "Newark and Sherwood",
+        "East Riding of Yorkshire",
+        "Maldon",
+        "Burnley",
+        "Castle Point",
+        "Tower Hamlets",
+        "Sandwell",
+        "Cheshire West and Chester",
+        "Horsham",
+        "Middlesbrough",
+        "Huntingdonshire",
+        "Boston",
+        "South Tyneside",
+        "North East Derbyshire",
+        "High Peak",
+        "Dacorum",
+        "City of London",
+        "Broxbourne",
+        "Dover",
+        "Surrey Heath",
+        "Bolsover",
+        "Blaby",
+        "Rotherham",
+        "Mid Suffolk",
+        "Watford",
+        "Bassetlaw",
+        "Chichester",
+        "Oxford",
+        "Broxtowe",
+        "Cheltenham",
+        "Staffordshire Moorlands",
+        "Kingston upon Thames",
+        "Exeter",
+        "South Norfolk",
+        "Wychavon",
+        "Woking",
+        "Harrogate",
+        "Shropshire",
+        "Hyndburn",
+        "New Forest",
+        "South Derbyshire",
+        "North Northamptonshire",
+        "Chelmsford",
+        "Ashford",
+        "Wellingborough",
+        "Fenland",
+        "Eastleigh",
+        "North Hertfordshire",
+        "Telford and Wrekin",
+        "Pendle",
+        "North Tyneside",
+        "Barking and Dagenham",
+        "Peterborough",
+        "Southend-on-Sea",
+        "Richmondshire",
+        "Plymouth",
+        "Aylesbury Vale",
+        "Carlisle",
+        "Sevenoaks",
+        "Leeds",
+        "North Kesteven",
+        "Knowsley",
+        "Slough",
+        "Chiltern",
+        "Stafford",
+        "Purbeck",
+        "Erewash",
+        "Kingston Upon Hull",
+        "Wycombe",
+        "Blackburn with Darwen",
+        "Thanet",
+        "Wyre Forest",
+        "Coventry",
+        "West Lindsey",
+        "Cotswold",
+        "Thurrock",
+        "Windsor and Maidenhead",
+        "Medway",
+        "Tandridge",
+        "Stockport",
+        "Reading",
+        "Weymouth and Portland",
+        "Richmond upon Thames",
+        "Breckland",
+        "Taunton Deane",
+        "Rutland",
+        "Folkestone and Hythe",
+        "Swale",
+        "Harborough",
+        "Hammersmith and Fulham",
+        "Basingstoke and Deane",
+        "Gloucester",
+        "Cambridge",
+        "Rushmoor",
+        "East Hertfordshire",
+        "Bury",
+        "Bradford",
+        "Warrington",
+        "York",
+        "Cannock Chase",
+        "Islington",
+        "Tonbridge and Malling",
+        "West Northamptonshire",
+        "Norwich",
+        "Spelthorne",
+        "Waltham Forest",
+        "Isles of Scilly",
+        "Swindon",
+        "Rugby",
+        "Stoke-on-Trent",
+        "Basildon",
+        "Westminster",
+        "South Northamptonshire",
+        "Colchester",
+        "Hinckley and Bosworth",
+        "Herefordshire",
+        "West Oxfordshire",
+        "Harlow",
+        "Hertsmere",
+        "South Somerset",
+        "Chesterfield",
+        "Mansfield",
+        "Melton",
+        "Wyre",
+        "Rushcliffe",
+        "East Northamptonshire",
+        "Calderdale",
+        "Bournemouth",
+        "Chorley",
+        "Brent",
+        "South Holland",
+        "Suffolk Coastal",
+        "Wokingham",
+        "Epping Forest",
+        "Bolton",
+        "Wolverhampton",
+        "Tendring",
+        "Cheshire East",
+        "Havant",
+        "Stratford-on-Avon",
+        "Oadby and Wigston",
+        "Havering",
+        "West Somerset",
+        "Camden",
+        "Broadland",
+        "Craven",
+        "Selby",
+        "Cornwall",
+        "Manchester",
+        "Barnet",
+        "Rochford",
+        "Ealing",
+        "Eastbourne",
+        "Amber Valley",
+        "Hart",
+        "South Gloucestershire",
+        "Corby",
+        "Three Rivers",
+        "Kensington and Chelsea",
+        "Somerset West and Taunton",
+        "South Oxfordshire",
+        "Copeland",
+        "Sedgemoor",
+        "North Devon",
+        "LA1",
+        "LA2",
+        "LA3",
+        "LA4",
+        "LA5",
+        "LA6",
+        "LA7",
+        "LA8",
+        "LA9",
+        "LA10",
+    ]
+    if schema == "housing_delivery_test":
+        la_list.extend(
+            [
+                "Buckinghamshire",
+                "East Suffolk",
+                "London Legacy Development Corporation",
+                "Old Oak and Park Royal Development Corporation",
+            ]
+        )
+    if schema == "permissions":
+        la_list.extend(
+            [
+                "Buckinghamshire",
+                "North Yorkshire",
+                "Somerset",
+                "Crewe and Nantwich",
+                "Macclesfield",
+                "East Suffolk",
+                "Westmorland and Furness",
+                "Cumberland",
+            ]
+        )
+    return la_list
+
+
+def get_list_of_regions(schema=None):
+    """Gets list of regions for use in schema, passing housing_delivery_test adds extra regions"""
+    region_list = [
+        "Yorkshire and The Humber",
+        "East Midlands",
+        "West Midlands",
+        "South East",
+        "London",
+        "North East",
+        "South West",
+        "North West",
+        "East of England",
+    ]
+    if schema == "housing_delivery_test":
+        region_list.extend(["Check region"])
+    return region_list
