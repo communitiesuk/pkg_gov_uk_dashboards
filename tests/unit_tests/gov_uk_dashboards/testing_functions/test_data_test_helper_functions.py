@@ -3,7 +3,9 @@ from typing import Annotated, Literal, Optional
 import pytest
 from pydantic import Field, confloat
 
-from gov_uk_dashboards.lib.testing_functions.data_test_helper_functions import extract_main_type
+from gov_uk_dashboards.lib.testing_functions.data_test_helper_functions import (
+    extract_main_type,
+)
 
 
 @pytest.mark.parametrize(
@@ -30,7 +32,8 @@ from gov_uk_dashboards.lib.testing_functions.data_test_helper_functions import e
 def test_extract_main_type(annotation, expected_type):
     """Ensure the underlying Python type is correctly extracted."""
     assert extract_main_type(annotation) is expected_type
-    
+
+
 def test_extract_main_type_with_mixed_literal_types():
     """Ensure mixed literal types cannot produce an ambiguous schema."""
     with pytest.raises(ValueError):
