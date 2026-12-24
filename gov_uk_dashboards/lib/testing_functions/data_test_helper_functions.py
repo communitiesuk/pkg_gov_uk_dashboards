@@ -3,6 +3,7 @@
 import calendar
 import re
 from datetime import datetime
+from types import NoneType
 from typing import Annotated, Literal, Optional, get_args, get_origin
 
 from dateutil.relativedelta import relativedelta
@@ -25,7 +26,7 @@ def extract_main_type(typ):
         return literal_types.pop()
 
     if args:
-        non_none_args = [arg for arg in args if arg is not type(None)]
+        non_none_args = [arg for arg in args if arg is not NoneType]
 
         if non_none_args:
             return extract_main_type(non_none_args[0])
