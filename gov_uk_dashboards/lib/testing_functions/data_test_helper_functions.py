@@ -17,21 +17,15 @@ def extract_main_type(typ):
         return extract_main_type(args[0])
 
     if origin is Literal:
-        literal_types = {
-            type(value) for value in args if value is not None
-        }
+        literal_types = {type(value) for value in args if value is not None}
 
         if len(literal_types) != 1:
-            raise ValueError(
-                f"Cannot determine a single type from {typ}"
-            )
+            raise ValueError(f"Cannot determine a single type from {typ}")
 
         return literal_types.pop()
 
     if args:
-        non_none_args = [
-            arg for arg in args if arg is not type(None)
-        ]
+        non_none_args = [arg for arg in args if arg is not type(None)]
 
         if non_none_args:
             return extract_main_type(non_none_args[0])
