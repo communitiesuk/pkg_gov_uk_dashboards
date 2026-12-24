@@ -9,33 +9,32 @@ from dateutil.relativedelta import relativedelta
 
 
 def extract_main_type(typ):
-    """Extracts the non-None type from Optional[T] or returns the type as-is."""
-    args = get_args(
-        typ
-    )  # Get inner types (e.g., (float, NoneType) or ("val1", "val2"))
+    """Extract the underlying type from Optional, Literal or Annotated."""
+    origin = get_origin(typ)
+    args = get_args(typ)
+
+    if origin is Annotated:
+        return extract_main_type(args[0])
+
+    if origin is Literal:
+        literal_types = {
+            type(value) for value in args if value is not None
+        }
+
+        if len(literal_types) != 1:
+            raise ValueError(
+                f"Cannot determine a single type from {typ}"
+            )
+
+        return literal_types.pop()
 
     if args:
-        # Handle Annotated[T, ...]
-        if get_origin(args[0]) is Annotated:
-            return get_args(args[0])[0]  # Extract the primary type from Annotated
-
-        # Handle Optional[Literal[...]] -> Extract Literal values
-        if get_origin(typ) is Literal:
-            return str  # Literals are usually strings, so return `str`
-
-        # If the first argument is Literal itself, extract the inner values
-        if get_origin(args[0]) is Literal:
-            literal_values = get_args(args[0])  # Get valid values from Literal
-            print("Valid Literal Values:", literal_values)
-            return str  # Since Literals typically hold strings, return `str`
-
-        # If it's a tuple containing types, filter out NoneType and return the first non-None
         non_none_args = [
-            arg for arg in args if not isinstance(arg, type(None))
-        ]  # Remove NoneType
-        return (
-            non_none_args[0] if non_none_args else typ
-        )  # Return the first non-None type
+            arg for arg in args if arg is not type(None)
+        ]
+
+        if non_none_args:
+            return extract_main_type(non_none_args[0])
 
     return typ
 
