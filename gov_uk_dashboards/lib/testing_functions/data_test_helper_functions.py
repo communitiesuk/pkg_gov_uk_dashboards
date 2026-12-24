@@ -72,6 +72,14 @@ def date_is_valid_format(
             "format": "FYE %Y",
             "regex": r"^FYE \d{4}$",
         },
+        "YYYY-MM-DD HH:MM:SS": {
+            "format": "%Y-%m-%d %H:%M:%S",
+            "regex": r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$",
+        },
+        "YYYY-MM-DD-with-time-microseconds": {
+            "format": "%Y-%m-%dT%H:%M:%S.%f",
+            "regex": r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}$",
+        },
     }
 
     if alternative_value is not None and date_value == alternative_value:
