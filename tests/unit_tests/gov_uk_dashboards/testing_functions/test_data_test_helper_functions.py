@@ -1,3 +1,5 @@
+"""Unit tests for extracting underlying Python types from type annotations."""
+
 from typing import Annotated, Literal, Optional
 
 import pytest
