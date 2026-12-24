@@ -1,7 +1,11 @@
-"""Data test assertions for use in testing data"""
+"""Data test assertions for use in testing data."""
 
 import csv
+import warnings
+from datetime import date, datetime
+from pathlib import Path
 from typing import Type
+
 import polars as pl
 from pydantic import BaseModel, ValidationError
 
@@ -14,124 +18,162 @@ PYDANTIC_TO_POLARS = {
     int: pl.Int64,
     float: pl.Float64,
     bool: pl.Boolean,
+    date: pl.Date,
+    datetime: pl.Datetime,
 }
 
 
-def csv_columns_are_valid(csv_absolute_filepath: str, desired_column_names: list[str]):
-    """Checks csv columns are equal to desired_column_names.
+def _read_dataframe(absolute_filepath: str) -> pl.DataFrame:
+    """Read a supported data file into a Polars DataFrame."""
+    suffix = Path(absolute_filepath).suffix.lower()
 
-    Args:
-        csv_absolute_filepath (str): local csv absolute filepath to file to test
-        desired_column_names (list[str]): list of desired column names
-    """
-    with open(
-        csv_absolute_filepath,
-        newline="",
-        encoding="utf-8-sig",
-    ) as file:
-        reader = csv.DictReader(file)
-        actual_column_names = reader.fieldnames
-        assert sorted(actual_column_names) == sorted(
-            desired_column_names
-        ), f"csv_columns_are_valid test failed for {csv_absolute_filepath.split("/")[-1]}"
+    if suffix == ".csv":
+        return pl.read_csv(
+            absolute_filepath,
+            infer_schema_length=10_000,
+        )
+
+    if suffix == ".parquet":
+        return pl.read_parquet(absolute_filepath)
+
+    raise ValueError(f"Unsupported file format: {suffix}")
 
 
-def cvs_contains_no_duplicate_rows(csv_absolute_filepath: str):
-    """
-    Test to check that the csv has no duplicate rows.
+def columns_are_valid(
+    absolute_filepath: str,
+    desired_column_names: list[str],
+):
+    """Check that the file contains the expected column names."""
+    suffix = Path(absolute_filepath).suffix.lower()
 
-    Parameters:
-    csv_absolute_filepath (str): local csv absolute filepath to file to test for duplicate rows
+    if suffix == ".csv":
+        with open(
+            absolute_filepath,
+            newline="",
+            encoding="utf-8-sig",
+        ) as file:
+            actual_column_names = csv.DictReader(file).fieldnames
 
-    Returns: bool: True if there were no duplicates in the df, False otherwise.
-    """
+    elif suffix == ".parquet":
+        actual_column_names = list(pl.read_parquet_schema(absolute_filepath).keys())
 
-    df = pl.read_csv(csv_absolute_filepath, infer_schema_length=10000)
+    else:
+        raise ValueError(f"Unsupported file format: {suffix}")
+
+    assert sorted(actual_column_names) == sorted(desired_column_names), (
+        f"columns_are_valid test failed for "
+        f"{Path(absolute_filepath).name}\n"
+        f"Actual:   {actual_column_names}\n"
+        f"Expected: {desired_column_names}"
+    )
+
+
+def contains_no_duplicate_rows(absolute_filepath: str):
+    """Check that the file contains no duplicate rows."""
+    df = _read_dataframe(absolute_filepath)
+
     num_duplicate_rows = df.is_duplicated().sum()
-    assert (
-        num_duplicate_rows == 0
-    ), f"cvs_contains_no_duplicate_rows test failed for {csv_absolute_filepath.split("/")[-1]}"
+
+    assert num_duplicate_rows == 0, (
+        f"contains_no_duplicate_rows test failed for "
+        f"{Path(absolute_filepath).name}: "
+        f"{num_duplicate_rows} duplicate rows found"
+    )
 
 
-def inferred_df_has_correct_column_types(
-    csv_absolute_filepath: str,
+def df_has_correct_column_types(
+    absolute_filepath: str,
     schema: Type[BaseModel],
 ) -> None:
-    """
-    Assert that a CSV's inferred column types match those defined by a Pydantic schema.
+    """Assert that column types match those defined by a Pydantic schema.
 
-    Column order is ignored.
-
-    Parameters
-    ----------
-    csv_absolute_filepath
-        Absolute path to the CSV file.
-    schema
-        Pydantic model class containing the expected columns and types.
+    Column order is ignored. CSV types are inferred, whereas
+    Parquet types are read from the stored schema.
     """
     expected_schema = {
         field: PYDANTIC_TO_POLARS[extract_main_type(annotation)]
         for field, annotation in schema.__annotations__.items()
     }
 
-    df = pl.read_csv(
-        csv_absolute_filepath,
-        infer_schema_length=10_000,
-    )
+    df = _read_dataframe(absolute_filepath)
 
     actual_schema = dict(df.schema)
 
     assert actual_schema == expected_schema, (
-        "The inferred CSV schema does not match the expected schema.\n"
+        f"The DataFrame schema does not match the expected schema "
+        f"for {Path(absolute_filepath).name}.\n"
         f"Actual:   {actual_schema}\n"
         f"Expected: {expected_schema}"
     )
 
 
-def df_has_valid_schema(csv_absolute_filepath: str, schema: Type[BaseModel]):
-    """If schema has attribute "from_polars":
-            - Validates specified columns contain specific values.
-        Else:
-            - Validates each row in a Polars DataFrame against a Pydantic model schema.
+def df_has_valid_schema(
+    absolute_filepath: str,
+    schema: Type[BaseModel],
+):
+    """Validate a data file against a Pydantic model schema.
 
-    Args:
-        csv_absolute_filepath (str): local csv absolute filepath to file to test
-        schema (Type[BaseModel]): Pydantic model class to extract the expected column types
+    If the schema has a from_polars method, perform column-level
+    validation. Otherwise, validate each row individually.
     """
+    df = _read_dataframe(absolute_filepath)
 
-    df = pl.read_csv(csv_absolute_filepath, infer_schema_length=10000)
-
-    if hasattr(schema, "from_polars"):  # column level validation
+    if hasattr(schema, "from_polars"):
         try:
             schema.from_polars(df)
         except ValidationError as e:
             print(e)
             raise
-    else:  # row-level validation
+    else:
         valid_rows = True
-        for row in df.to_dicts():
+
+        for row in df.iter_rows(named=True):
             try:
-                schema(**row)  # Pydantic validation
+                schema(**row)
             except ValidationError as e:
                 valid_rows = False
                 print(e)
                 break
+
         assert valid_rows
 
 
-def value_is_greater_than_or_equal_to(value, value_to_be_greater_than_or_equal_to):
-    """Validates that the `value` is greater than or equal to
-        `value_to_be_greater_than_or_equal_to`.
+# Deprecated functions retained for backwards compatibility.
 
-    Args:
-        value (float or int): The value to be validated.
-        value_to_be_greater_than_or_equal_to (float or int): The value that `value` should be
-            greater than or equal to.
 
-    Raises:
-        ValueError: If `value` is less than `value_to_be_greater_than_or_equal_to`.
-    """
-    if value < value_to_be_greater_than_or_equal_to:
-        raise ValueError(
-            f"{value} must be greater than or equal to {value_to_be_greater_than_or_equal_to}"
-        )
+def csv_columns_are_valid(
+    csv_absolute_filepath: str,
+    desired_column_names: list[str],
+):
+    """Deprecated. Use columns_are_valid instead."""
+    warnings.warn(
+        "csv_columns_are_valid is deprecated. Use columns_are_valid instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    columns_are_valid(csv_absolute_filepath, desired_column_names)
+
+
+def cvs_contains_no_duplicate_rows(csv_absolute_filepath: str):
+    """Deprecated. Use contains_no_duplicate_rows instead."""
+    warnings.warn(
+        "cvs_contains_no_duplicate_rows is deprecated. "
+        "Use contains_no_duplicate_rows instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    contains_no_duplicate_rows(csv_absolute_filepath)
+
+
+def inferred_df_has_correct_column_types(
+    csv_absolute_filepath: str,
+    schema: Type[BaseModel],
+) -> None:
+    """Deprecated. Use df_has_correct_column_types instead."""
+    warnings.warn(
+        "inferred_df_has_correct_column_types is deprecated. "
+        "Use df_has_correct_column_types instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    df_has_correct_column_types(csv_absolute_filepath, schema)
