@@ -4,10 +4,10 @@ import csv
 import warnings
 from datetime import date, datetime
 from pathlib import Path
-from typing import Type
+from typing import Annotated, Type
 
 import polars as pl
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, StringConstraints
 
 from gov_uk_dashboards.lib.testing_functions.data_test_helper_functions import (
     extract_main_type,
@@ -21,6 +21,11 @@ PYDANTIC_TO_POLARS = {
     date: pl.Date,
     datetime: pl.Datetime,
 }
+
+NonEmptyString = Annotated[
+    str,
+    StringConstraints(min_length=1, pattern=r"\S"),
+]
 
 
 def _read_dataframe(absolute_filepath: str) -> pl.DataFrame:
