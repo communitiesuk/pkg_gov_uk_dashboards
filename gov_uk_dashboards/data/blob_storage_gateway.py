@@ -100,3 +100,14 @@ class BlobStorageGateway:
         """Upload data to the blob."""
         blob_client = self.get_blob_client(blob_name)
         blob_client.upload_blob(data, overwrite=overwrite)
+
+    def get_blob_content_hashes(self, prefix: str) -> dict[str, str | None]:
+        """Return content hashes for non-empty blobs matching a prefix."""
+        return {
+            blob.name: (blob.metadata or {}).get("content_hash")
+            for blob in self.container_client.list_blobs(
+                name_starts_with=prefix,
+                include=["metadata"],
+            )
+            if blob.size > 0
+        }
